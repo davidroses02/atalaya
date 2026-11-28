@@ -1,0 +1,87 @@
+# ===========================================================================
+# Actualiza los datos de Atalaya y publica el panel en GitHub Pages.
+#
+# Se ejecuta:
+#   - cada día a las 06:17 UTC (07:17 en invierno y 08:17 en verano en España)
+#   - cada vez que subes código a main
+#   - a mano, desde la pestaña Actions -> "Run workflow"
+# ===========================================================================
+name: Actualizar y publicar Atalaya
+
+on:
+  schedule:
+    - cron: "17 6 * * *"    # el minuto 17 evita la hora en punto, cuando GitHub va más cargado
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Mínimo privilegio: solo lo que hace falta para leer el repo y publicar en Pages
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: read
+
+# Si se lanzan dos publicaciones a la vez, la segunda espera a que acabe la primera
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  # -------------------------------------------------------------------------
+  # 1. Construir: tests, pipeline y web estática
+  # -------------------------------------------------------------------------
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      USER_AGENT: ${{ vars.USER_AGENT }}    # variable del repositorio (no es secreta)
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v6
+
+      - name: Instalar Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip                          # reutiliza las librerías descargadas otros días
+
+      - name: Recuperar la caché de fichas de CVE.org
+        uses: actions/cache@v5
+        with:
+          path: data/raw/cveorg
+          key: cveorg-${{ github.run_id }}    # cada ejecución guarda su propia copia...
+          restore-keys: cveorg-               # ...y recupera la más reciente que haya
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Ejecutar los tests
+        run: pytest -q                        # si un test falla, no se publica nada
+
+      - name: Descargar y combinar las fuentes
+        # Si UNA fuente falla, la pipeline sale con error. No paramos: publicamos
+        # con lo que haya y dejamos un aviso. El panel mostrará qué fuente falló.
+        run: python -m backend.pipeline || echo "::warning title=Pipeline::Alguna fuente ha fallado; se publica con lo que haya"
+
+      - name: Construir la web
+        run: python -m backend.export --site site   # falla si la base de datos está vacía
+
+      - name: Subir la web como artefacto de Pages
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  # -------------------------------------------------------------------------
+  # 2. Publicar lo construido en GitHub Pages
+  # -------------------------------------------------------------------------
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

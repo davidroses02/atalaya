@@ -5,8 +5,8 @@ El panel no habla con la base de datos ni con un servidor: solo lee ficheros.
 Así funciona igual en tu PC (con Live Server) que publicado en GitHub Pages.
 
 Uso:
-    python -m backend.export                 # escribe en frontend/data/
-    python -m backend.export --out site/data # en otra carpeta (Fase 10)
+    python -m backend.export               # solo los datos, en frontend/data/ (para Live Server)
+    python -m backend.export --site site   # la web COMPLETA en site/: panel + datos (GitHub Pages)
 """
 import argparse
 import json
@@ -15,7 +15,8 @@ from pathlib import Path
 
 from backend import config, db
 
-DEFAULT_OUT = config.BASE_DIR / "frontend" / "data"
+FRONTEND_DIR = config.BASE_DIR / "frontend"
+DEFAULT_OUT = FRONTEND_DIR / "data"
 
 # Columnas que van al listado. La ficha completa de cada CVE va en su propio fichero.
 LIST_COLUMNS = [
@@ -207,20 +208,48 @@ def export_all(conn, out_dir: Path) -> dict:
     return {"files": sizes, "details": detail_count}
 
 
+def build_site(conn, site_dir: Path) -> dict:
+    """Construye la web completa para publicar: el panel (frontend/) más los datos.
+
+    Es exactamente lo que se sube a GitHub Pages.
+    """
+    # Salvaguarda: si la pipeline no ha traído nada, NO publicamos una web vacía
+    # encima de la que ya funciona. SystemExit hace que el workflow falle y avise.
+    total = conn.execute("SELECT COUNT(*) FROM vulnerabilities WHERE rejected = 0").fetchone()[0]
+    if total == 0:
+        raise SystemExit("[export] La base de datos está vacía: no se construye la web")
+
+    if site_dir.exists():
+        shutil.rmtree(site_dir)
+    # Copiamos el panel sin la carpeta data/ local ni los .gitkeep
+    shutil.copytree(FRONTEND_DIR, site_dir, ignore=shutil.ignore_patterns("data", ".gitkeep"))
+    return export_all(conn, site_dir / "data")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Exporta Atalaya a JSON estático")
-    parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="carpeta de salida")
+    # Las dos opciones son excluyentes: o solo datos (--out) o la web completa (--site)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--out", type=Path, default=DEFAULT_OUT, help="carpeta de salida de los datos")
+    group.add_argument("--site", type=Path, help="construir la web completa en esta carpeta")
     args = parser.parse_args()
 
     conn = db.get_connection()
     try:
-        result = export_all(conn, args.out)
+        if args.site:
+            result = build_site(conn, args.site)
+            data_dir = args.site / "data"
+        else:
+            result = export_all(conn, args.out)
+            data_dir = args.out
     finally:
         conn.close()
 
     for name, size in result["files"].items():
         print(f"[export] {name:<20} {size / 1024:8.1f} KB")
-    print(f"[export] {result['details']} fichas en {args.out / 'cve'}")
+    print(f"[export] {result['details']} fichas en {data_dir / 'cve'}")
+    if args.site:
+        print(f"[export] Web lista en {args.site}: ábrela con un servidor, no con doble clic")
 
 
 if __name__ == "__main__":

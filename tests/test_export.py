@@ -79,3 +79,20 @@ def test_borra_restos_de_la_exportacion_anterior(conn, tmp_path):
     (out / "cve" / "CVE-1999-0001.json").write_text("{}")      # una ficha vieja
     export.export_all(conn, out)
     assert not (out / "cve" / "CVE-1999-0001.json").exists()
+
+
+def test_build_site_incluye_panel_y_datos(conn, tmp_path):
+    site = tmp_path / "site"
+    export.build_site(conn, site)
+    assert (site / "index.html").exists()
+    assert (site / "js" / "main.js").exists()
+    assert (site / "data" / "summary.json").exists()
+    assert not list(site.rglob(".gitkeep"))
+
+
+def test_build_site_se_niega_si_no_hay_datos(tmp_path):
+    vacia = db.get_connection(tmp_path / "vacia.db")
+    db.init_db(vacia)
+    with pytest.raises(SystemExit):
+        export.build_site(vacia, tmp_path / "site")
+    vacia.close()
