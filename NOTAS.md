@@ -27,6 +27,20 @@ Lo que aprendo, lo que me cuesta y las decisiones que tomo en cada fase.
 
 ## Fase 4 · CVE.org
 
+### Mapeo CVE.org → Record
+
+| Campo de Record | De dónde sale | Nota |
+| --- | --- | --- |
+| cve_id, source_id | cveMetadata.cveId | |
+| title | containers.cna.title | Muchos CNA no lo ponen |
+| description | containers.cna.descriptions[] | La que tenga lang "en" |
+| vendor, product | containers.cna.affected[0] | "n/a" se convierte en None |
+| published | cveMetadata.datePublished | Solo la fecha, sin la hora |
+| cvss_score, cvss_version | metrics del CNA; si no hay, de los ADP | Prioridad: 4.0 > 3.1 > 3.0 > 2.0 |
+| cwes | problemTypes del CNA y de los ADP | Unión, sin repetidos |
+| exploited | siempre None | CVE.org no dice si algo está explotado |
+| extra | state, assigner, date_updated, cvss_source | cvss_source dice de dónde sale el CVSS |
+
 ## Fase 5 · EUVD
 
 ## Fase 6 · Homogeneización

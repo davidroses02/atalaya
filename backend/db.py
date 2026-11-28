@@ -178,3 +178,18 @@ def log_finish(conn, log_id, *, fetched=None, new_records=None, status="ok", err
         (now_iso(), fetched, new_records, status, error, log_id),
     )
     conn.commit()
+
+# ---------------------------------------------------------------------------
+# Lecturas que necesita la pipeline
+# ---------------------------------------------------------------------------
+
+def kev_ids(conn: sqlite3.Connection) -> list[str]:
+    """Los CVE que hay en el KEV: CVE.org descargará la ficha de cada uno."""
+    rows = conn.execute("SELECT cve_id FROM source_records WHERE source = 'kev' ORDER BY cve_id")
+    return [row["cve_id"] for row in rows]
+
+
+def get_cursor(conn: sqlite3.Connection, source: str) -> str | None:
+    """El cursor guardado de una fuente, o None si nunca se ha ejecutado."""
+    row = conn.execute("SELECT cursor FROM sync_state WHERE source = ?", (source,)).fetchone()
+    return row["cursor"] if row else None
