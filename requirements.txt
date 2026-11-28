@@ -1,0 +1,7 @@
+requests
+pandas
+flask
+flask-cors
+python-dotenv
+jupyter
+pytest
