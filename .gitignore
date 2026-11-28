@@ -6,3 +6,4 @@ data/raw/
 data/*.db
 .ipynb_checkpoints/
 .DS_Store
+frontend/data/

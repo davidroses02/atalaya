@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atalaya · Vulnerabilidades explotadas</title>
+  <meta name="description" content="Panel que une el KEV de CISA, la lista oficial de CVE.org y la EUVD de ENISA.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar__inner">
+      <a class="brand" href="#/">Atalaya</a>
+      <p class="topbar__meta" id="generated">Cargando datos…</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- ===================== VISTA 1: PANEL ===================== -->
+    <section id="view-dashboard">
+      <div class="intro">
+        <h1>Vulnerabilidades explotadas, de tres fuentes en una</h1>
+        <p>
+          Atalaya une el catálogo KEV de CISA, la lista oficial de CVE.org y la base de datos
+          europea EUVD de ENISA, y resuelve dónde no coinciden.
+        </p>
+      </div>
+
+      <!-- Indicadores: main.js rellena los números -->
+      <section class="kpis" aria-label="Indicadores">
+        <div class="kpi">
+          <p class="kpi__label">CVE en Atalaya</p>
+          <p class="kpi__value" id="kpi-total">–</p>
+        </div>
+        <div class="kpi">
+          <p class="kpi__label">Explotadas (KEV o EUVD)</p>
+          <p class="kpi__value" id="kpi-exploited">–</p>
+        </div>
+        <div class="kpi kpi--accent">
+          <p class="kpi__label">Explotadas solo según la UE</p>
+          <p class="kpi__value" id="kpi-only-euvd">–</p>
+          <p class="kpi__note">No aparecen en el KEV de CISA</p>
+        </div>
+        <div class="kpi">
+          <p class="kpi__label">Explotadas con CVSS 9 o más</p>
+          <p class="kpi__value" id="kpi-critical">–</p>
+        </div>
+      </section>
+
+      <!-- Estado de las fuentes -->
+      <section class="sync" aria-label="Estado de las fuentes">
+        <ul class="sync__list" id="sync-list"></ul>
+      </section>
+
+      <!-- Gráficas -->
+      <section class="charts" aria-label="Gráficas">
+        <figure class="card">
+          <figcaption class="card__title">En qué fuentes aparece cada CVE</figcaption>
+          <div class="chart-box chart-box--short"><canvas id="chart-sources"></canvas></div>
+        </figure>
+        <figure class="card">
+          <figcaption class="card__title">Vulnerabilidades añadidas al KEV por mes</figcaption>
+          <div class="chart-box chart-box--short"><canvas id="chart-months"></canvas></div>
+        </figure>
+        <figure class="card card--wide">
+          <figcaption class="card__title">Fabricantes con más vulnerabilidades explotadas</figcaption>
+          <div class="chart-box chart-box--tall"><canvas id="chart-vendors"></canvas></div>
+        </figure>
+      </section>
+
+      <!-- Buscador -->
+      <section class="search" aria-labelledby="search-title">
+        <h2 id="search-title">Buscar vulnerabilidades</h2>
+
+        <form class="filters" id="filters">
+          <label class="field field--grow">
+            <span>Texto</span>
+            <input type="search" name="q" placeholder="CVE, título o fabricante">
+          </label>
+          <label class="field">
+            <span>Explotación</span>
+            <select name="source">
+              <option value="">Todas</option>
+              <option value="exploited">Explotadas (cualquier fuente)</option>
+              <option value="kev">En el KEV</option>
+              <option value="euvd">Explotadas según la UE</option>
+              <option value="both">En las dos listas</option>
+              <option value="only_euvd">Solo según la UE</option>
+            </select>
+          </label>
+          <label class="field field--small">
+            <span>CVSS mínimo</span>
+            <input type="number" name="min_cvss" min="0" max="10" step="0.1" placeholder="0">
+          </label>
+          <label class="field">
+            <span>Ordenar por</span>
+            <select name="sort">
+              <option value="recent">Más recientes</option>
+              <option value="cvss">CVSS más alto</option>
+              <option value="epss">EPSS más alto</option>
+            </select>
+          </label>
+        </form>
+
+        <p class="results-count" id="results-count" aria-live="polite"></p>
+
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">CVE</th>
+                <th scope="col">Fabricante y producto</th>
+                <th scope="col">Publicado</th>
+                <th scope="col" class="num">CVSS</th>
+                <th scope="col" class="num">EPSS</th>
+                <th scope="col">Explotada según</th>
+              </tr>
+            </thead>
+            <tbody id="results"></tbody>
+          </table>
+        </div>
+
+        <nav class="pager" aria-label="Paginación">
+          <button type="button" class="button" id="prev">Anterior</button>
+          <span id="page-info"></span>
+          <button type="button" class="button" id="next">Siguiente</button>
+        </nav>
+      </section>
+    </section>
+
+    <!-- ===================== VISTA 2: FICHA DE UN CVE ===================== -->
+    <section id="view-detail" hidden>
+      <a class="back" href="#/">Volver al panel</a>
+      <div id="detail"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p>
+        Datos de <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA KEV</a>,
+        <a href="https://www.cve.org/">CVE.org</a> y
+        <a href="https://euvd.enisa.europa.eu/">EUVD (ENISA)</a>.
+        Proyecto de aprendizaje de David Rosas:
+        <a href="https://github.com/davidroses02/atalaya">ver el código</a>.
+      </p>
+    </div>
+  </footer>
+
+  <!-- Chart.js desde CDN; después, nuestro código como módulo -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
