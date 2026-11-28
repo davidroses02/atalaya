@@ -43,6 +43,25 @@ Lo que aprendo, lo que me cuesta y las decisiones que tomo en cada fase.
 
 ## Fase 5 · EUVD
 
+### Mapeo EUVD → Record
+
+| Campo de Record | De dónde sale | Nota |
+| --- | --- | --- |
+| cve_id | aliases | Solo los que cumplen el formato CVE; uno o varios |
+| source_id | id | EUVD-AAAA-NNNNN |
+| description | description | |
+| vendor, product | enisaIdVendor[0], enisaIdProduct[0] | |
+| published | datePublished | Texto en inglés: "Oct 13, 2026, 7:01:26 PM" |
+| cvss_score, cvss_version | baseScore, baseScoreVersion | |
+| cwes | (ninguno) | La EUVD no da CWE |
+| exploited | exploitedSince | True si tiene valor; None si no |
+| extra | euvd_id, epss, exploited_since, date_updated, base_score_vector, assigner, other_aliases | epss viene en porcentaje (0 a 100) |
+
+Reglas:
+- Sin CVE en aliases: no entra (se cuenta).
+- Varios CVE: un Record por cada CVE, todos con el mismo EUVD.
+- Un CVE en varios EUVD: gana el actualizado más recientemente.
+
 ## Fase 6 · Homogeneización
 
 ## Fase 7 · API
