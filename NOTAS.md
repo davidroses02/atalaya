@@ -64,6 +64,25 @@ Reglas:
 
 ## Fase 6 · Homogeneización
 
+### Reglas de combinación
+
+| Campo | Regla | Por qué |
+| --- | --- | --- |
+| title, description | CVE.org, si no EUVD, si no KEV | CVE.org es el registro oficial |
+| vendor, product | KEV, si no CVE.org, si no EUVD | CISA revisa y unifica los nombres |
+| published | CVE.org, si no EUVD | El KEV no tiene fecha de publicación |
+| cvss | CVE.org (CNA o ADP), si no EUVD | Se guarda también de dónde sale (cvss_source) |
+| cwes | Unión de todas las fuentes | Se complementan, no se contradicen |
+| exploited | 1 si KEV o EUVD lo marcan; si no, 0 | 0 = "sin evidencia", no "seguro" |
+| epss | EUVD | Solo la tiene ella |
+| rejected | 1 si CVE.org dice REJECTED | Se ocultan por defecto en la API |
+
+### Cuándo hay conflicto
+- CVSS: solo si las dos fuentes usan la MISMA versión y difieren en más de 1 punto.
+  Un 9.8 en CVSS 3.1 y un 8.7 en CVSS 4.0 no se contradicen: son escalas distintas.
+- Fabricante: si los nombres normalizados no coinciden y ninguno contiene al otro
+  ("Microsoft" y "Microsoft Corporation" NO es conflicto).
+
 ## Fase 7 · API
 
 ## Fase 8 · Panel web

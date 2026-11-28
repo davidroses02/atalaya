@@ -52,8 +52,55 @@ def get_connection(db_path: Path | None = None) -> sqlite3.Connection:
 
 
 def init_db(conn: sqlite3.Connection) -> None:
-    """Crea las tablas e índices si no existen."""
+    """Crea las tablas si no existen y aplica las migraciones pendientes."""
     conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+    migrate(conn)
+
+# ---------------------------------------------------------------------------
+# Migraciones
+# Cada número es una versión del esquema. PRAGMA user_version guarda en el
+# propio fichero .db por qué versión va, así cada migración se aplica UNA vez.
+# Para cambiar el esquema en el futuro: añade la versión 2, 3... nunca edites una ya aplicada.
+# ---------------------------------------------------------------------------
+MIGRATIONS = {
+    1: [
+        "ALTER TABLE vulnerabilities ADD COLUMN in_euvd_exploited INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE vulnerabilities ADD COLUMN epss REAL",
+        "ALTER TABLE vulnerabilities ADD COLUMN cvss_source TEXT",
+        "ALTER TABLE vulnerabilities ADD COLUMN rejected INTEGER NOT NULL DEFAULT 0",
+        """
+        CREATE TABLE IF NOT EXISTS conflicts (
+            cve_id       TEXT NOT NULL,
+            field        TEXT NOT NULL,
+            source_a     TEXT,
+            value_a      TEXT,
+            source_b     TEXT,
+            value_b      TEXT,
+            detected_at  TEXT NOT NULL
+        )
+        """,
+        "CREATE INDEX IF NOT EXISTS idx_conflicts_cve ON conflicts(cve_id)",
+    ],
+}
+
+
+def migrate(conn: sqlite3.Connection) -> None:
+    current = conn.execute("PRAGMA user_version").fetchone()[0]
+    for version in sorted(MIGRATIONS):
+        if version <= current:
+            continue                       # ya aplicada: no se repite
+        # BEGIN explícito: SQLite permite meter ALTER TABLE en una transacción,
+        # así una migración se aplica entera o no se aplica nada.
+        conn.execute("BEGIN")
+        try:
+            for sql in MIGRATIONS[version]:
+                conn.execute(sql)
+            conn.execute(f"PRAGMA user_version = {int(version)}")
+            conn.commit()
+            print(f"[db] Migración {version} aplicada")
+        except Exception:
+            conn.rollback()
+            raise
 
 
 # ---------------------------------------------------------------------------

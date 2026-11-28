@@ -9,7 +9,7 @@ Uso:
 import argparse
 import time
 
-from backend import db
+from backend import db, merge
 from backend.sources.base import Source, validate
 from backend.sources.cveorg import CveOrgSource
 from backend.sources.euvd import EuvdSource
@@ -72,8 +72,7 @@ def main() -> None:
             source = build_source(name, conn, args.limit)
             results[name] = run_source(conn, source)
 
-        with conn:
-            db.rebuild_vulnerabilities(conn)
+        merge.rebuild(conn)
 
         total = conn.execute("SELECT COUNT(*) FROM vulnerabilities").fetchone()[0]
         elapsed = time.perf_counter() - start
